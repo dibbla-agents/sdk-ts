@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- **Server description** (DIB-3292). `serverDescription` (or
+  `SERVER_DESCRIPTION`) says what the whole Connector is for. It is sent as
+  `meta.server_description` on the function list, and Dibbla shows it as the
+  Connector's description in the user's assistant. A worker without one
+  registers exactly as before. The conformance profile gains the scenario
+  `server_description`, and the Go reference worker moves to the sdk-go
+  version that has `WithServerDescription`.
+
 ## 0.2.0
 
 ### Added

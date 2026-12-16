@@ -234,6 +234,7 @@ export class Server {
   private createHandlerContext(): HandlerContext {
     return {
       serverName: this.config.serverName,
+      serverDescription: this.config.serverDescription,
       communicator: this.communicator!,
       dispatcher: this.dispatcher!,
       functions: this.functions,

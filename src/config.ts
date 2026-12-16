@@ -7,6 +7,15 @@ export interface ServerConfig {
   /** Unique identifier for this worker */
   serverName: string;
   /**
+   * What the whole server is for, in a sentence or two (DIB-3292). Optional;
+   * empty means none. The platform shows it as the Connector's description,
+   * for example in the instructions an assistant gets from the Connector's MCP
+   * address; at most 1000 characters are kept. Write it for a person choosing
+   * a Connector, not as instructions to a model. Precedence: the
+   * serverDescription option, then SERVER_DESCRIPTION.
+   */
+  serverDescription: string;
+  /**
    * Address of the gRPC workflow server. Precedence: the grpcServerAddress
    * option, then GRPC_SERVER_ADDRESS, then DIBBLA_GRPC_SERVER_ADDRESS (set by
    * the Dibbla platform to the install the worker is deployed on, DIB-1430),
@@ -68,6 +77,8 @@ export interface ServerConfig {
  */
 export interface ServerOptions {
   serverName?: string;
+  /** See {@link ServerConfig.serverDescription}. */
+  serverDescription?: string;
   grpcServerAddress?: string;
   serverApiToken?: string;
   identityTokenFile?: string;
@@ -156,6 +167,7 @@ function readEnvironment(): { config: ServerConfig; platformUseTLS: boolean | nu
 
   const config: ServerConfig = {
     serverName: getEnvWithDefault('SERVER_NAME', 'codex-ts-worker'),
+    serverDescription: getEnvWithDefault('SERVER_DESCRIPTION', ''),
     grpcServerAddress: userAddress ?? platformAddress ?? DEFAULT_GRPC_SERVER_ADDRESS,
     serverApiToken: getEnvWithDefault('SERVER_API_TOKEN', ''),
     identityTokenFile: getEnvWithDefault('DIBBLA_IDENTITY_TOKEN_FILE', ''),
@@ -193,6 +205,7 @@ export function mergeConfig(options: ServerOptions): ServerConfig {
 
   return {
     serverName: options.serverName ?? defaults.serverName,
+    serverDescription: options.serverDescription ?? defaults.serverDescription,
     grpcServerAddress: options.grpcServerAddress ?? defaults.grpcServerAddress,
     serverApiToken: options.serverApiToken ?? defaults.serverApiToken,
     identityTokenFile: options.identityTokenFile ?? defaults.identityTokenFile,
