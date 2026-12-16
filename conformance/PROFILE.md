@@ -102,6 +102,46 @@ Function. Input `{ text: string }`. Sends a status message with text `working`
 and JSON payload `{"step": 1}` for the current invocation, then returns
 `{ "ok": true }`.
 
+### `lookup`, `upsert`, `purge` — declared annotations
+
+Three simple functions, input `{ text: string }`, output `{ text: string }`,
+each returning its input unchanged. They differ only in what they declare
+about a call (DIB-3290):
+
+| Function | Description | Declares |
+| --- | --- | --- |
+| `lookup` | "Read a value" | read only, org only |
+| `upsert` | "Save a value" | idempotent, not destructive, org only |
+| `purge` | "Delete a value" | destructive |
+
+All other functions declare nothing.
+
+## Function annotations
+
+A function may declare what a call does. On the wire they are an optional
+`annotations` object on the function in `response_list_functions`, with only
+the keys the function declared, each a boolean:
+
+| Key | Meaning | When not declared |
+| --- | --- | --- |
+| `read_only` | The function changes nothing. | `false` |
+| `destructive` | It may delete or overwrite existing data. Ignored when `read_only` is `true`. | `true`, unless `read_only` |
+| `idempotent` | Calling it again with the same inputs has no further effect. | `false`, unless `read_only` |
+| `org_only` | It reaches only the organization's own data, nothing outside it (no third-party service, no internet). | `false` |
+
+- A key the function did not declare is left out. `"destructive": false` and
+  a missing `destructive` mean different things.
+- A function that declares nothing sends no `annotations` key at all, so its
+  registration is byte-for-byte what it was before annotations existed.
+- The defaults are cautious on purpose: a function that says nothing, or a
+  worker built with an SDK that predates annotations, is treated as
+  destructive, not idempotent and reaching outside the organization.
+
+Connector MCP maps them onto each tool's MCP annotations:
+`readOnlyHint` = `read_only`; `destructiveHint` = `false` when read only, else
+`destructive`; `idempotentHint` = `true` when read only, else `idempotent`;
+`openWorldHint` = not `org_only`.
+
 ## Capability providers
 
 Registered in this order.

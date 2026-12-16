@@ -163,6 +163,34 @@ server.registerFunctions([
       return { ok: true };
     },
   }),
+  // lookup, upsert and purge differ only in what they declare (DIB-3290).
+  sdk.newSimpleFunction({
+    name: 'lookup',
+    version: '1.0.0',
+    description: 'Read a value',
+    input: TextIn,
+    output: TextOut,
+    annotations: { readOnly: true, orgOnly: true },
+    handler: (input) => ({ text: input.text }),
+  }),
+  sdk.newSimpleFunction({
+    name: 'upsert',
+    version: '1.0.0',
+    description: 'Save a value',
+    input: TextIn,
+    output: TextOut,
+    annotations: { idempotent: true, destructive: false, orgOnly: true },
+    handler: (input) => ({ text: input.text }),
+  }),
+  sdk.newSimpleFunction({
+    name: 'purge',
+    version: '1.0.0',
+    description: 'Delete a value',
+    input: TextIn,
+    output: TextOut,
+    annotations: { destructive: true },
+    handler: (input) => ({ text: input.text }),
+  }),
 ]);
 
 server.registerJob(

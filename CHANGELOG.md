@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0
+
+### Added
+
+- **Function annotations** (DIB-3290). A function can declare what a call
+  does with `annotations: { readOnly, destructive, idempotent, orgOnly }` on
+  `newFunction` and `newSimpleFunction`. Connector MCP turns them into the
+  tool's MCP annotations, so an assistant runs a read without an approval
+  prompt and still asks before a delete. Only declared keys are sent, as an
+  `annotations` object on the function definition; a function that declares
+  nothing registers exactly as before. The conformance profile gains
+  `lookup`, `upsert` and `purge` and the scenario `function_annotations`,
+  and the Go reference worker moves to sdk-go v0.0.29, which has the same
+  declarations.
+
 ## 0.1.1
 
 ### Added

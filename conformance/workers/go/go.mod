@@ -2,7 +2,7 @@ module github.com/dibbla-agents/sdk-go/conformance/worker
 
 go 1.26.0
 
-require github.com/dibbla-agents/sdk-go v0.0.24
+require github.com/dibbla-agents/sdk-go v0.0.29
 
 require (
 	github.com/dlclark/regexp2 v1.10.0 // indirect

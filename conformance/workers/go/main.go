@@ -57,6 +57,9 @@ func main() {
 	server.RegisterFunction(oauthStatusFunction())
 	server.RegisterFunction(rpcEchoFunction())
 	server.RegisterFunction(statusPingFunction())
+	for _, fn := range annotatedFunctions() {
+		server.RegisterFunction(fn)
+	}
 
 	for _, p := range providers() {
 		if err := server.RegisterCapabilityProvider(p); err != nil {
@@ -258,6 +261,20 @@ func statusPingFunction() sdk.FunctionBuilder {
 			}
 			return OkOut{OK: true}, nil
 		})
+}
+
+// annotatedFunctions are lookup, upsert and purge: identity functions that
+// differ only in what they declare about a call (DIB-3290).
+func annotatedFunctions() []sdk.FunctionBuilder {
+	same := func(in TextIn) (TextOut, error) { return TextOut{Text: in.Text}, nil }
+	return []sdk.FunctionBuilder{
+		sdk.NewSimpleFunction[TextIn, TextOut]("lookup", "1.0.0", "Read a value").
+			WithReadOnly(true).WithOrgOnly(true).WithHandler(same),
+		sdk.NewSimpleFunction[TextIn, TextOut]("upsert", "1.0.0", "Save a value").
+			WithIdempotent(true).WithDestructive(false).WithOrgOnly(true).WithHandler(same),
+		sdk.NewSimpleFunction[TextIn, TextOut]("purge", "1.0.0", "Delete a value").
+			WithDestructive(true).WithHandler(same),
+	}
 }
 
 // --- capability providers ---------------------------------------------------

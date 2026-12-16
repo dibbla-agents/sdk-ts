@@ -42,6 +42,7 @@ export {
   WorkerFunction,
   FunctionOptions,
   SimpleFunctionOptions,
+  FunctionAnnotations,
   FunctionHandler,
   SimpleFunctionHandler,
   GlobalState,
@@ -113,6 +114,7 @@ export {
   EventType,
   EventMessage,
   FunctionDefinition,
+  WireFunctionAnnotations,
   createEmptyEventMessage,
 } from './types/events';
 

@@ -65,7 +65,7 @@ source ~/.nvm/nvm.sh && nvm use 22   # Node 22+ for development (the package sup
 npm ci
 npm run typecheck
 npm test                             # unit tests, including the README Quick Start
-npm run conformance                  # 34 wire scenarios against this SDK
+npm run conformance                  # 35 wire scenarios against this SDK
 npm run build && npm run conformance:packed   # the package as published, require + import
 npm run conformance:go               # the sdk-go reference (needs Go)
 ```
