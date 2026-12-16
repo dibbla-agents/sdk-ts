@@ -12,7 +12,7 @@ const execFileAsync = promisify(execFile);
 const CONFORMANCE_DIR = path.resolve(__dirname, '..');
 const REPO_DIR = path.resolve(CONFORMANCE_DIR, '..');
 
-export type WorkerKind = 'go' | 'ts';
+export type WorkerKind = 'go' | 'ts' | 'py';
 
 export interface WorkerLauncher {
   kind: WorkerKind;
@@ -105,14 +105,59 @@ class TsWorker implements WorkerLauncher {
   }
 }
 
+/**
+ * The Python worker, run in a fresh virtual environment with sdk-py (the
+ * dibbla-sdk package) as pinned in workers/py/requirements.txt — or, with
+ * SDK_PY_DIR set, a local sdk-py checkout (how sdk-py's own CI runs these
+ * fixtures against its HEAD). Uses uv when it is on PATH, else python3 -m venv
+ * and pip; CONFORMANCE_PYTHON picks the interpreter.
+ */
+class PyWorker implements WorkerLauncher {
+  kind: WorkerKind = 'py';
+  private python = '';
+
+  async prepare(): Promise<void> {
+    const src = path.join(CONFORMANCE_DIR, 'workers', 'py');
+    const venv = fs.mkdtempSync(path.join(os.tmpdir(), 'conformance-py-'));
+    const interpreter = process.env.CONFORMANCE_PYTHON || 'python3';
+    const sdkPyDir = process.env.SDK_PY_DIR;
+    const spec = sdkPyDir ? [path.resolve(sdkPyDir)] : ['-r', path.join(src, 'requirements.txt')];
+    this.python = path.join(venv, 'bin', 'python');
+    const opts = { cwd: src, maxBuffer: 16 * 1024 * 1024 };
+    if (await hasCommand('uv')) {
+      await execFileAsync('uv', ['venv', '--quiet', '--python', interpreter, venv], opts);
+      await execFileAsync('uv', ['pip', 'install', '--quiet', '--python', this.python, ...spec], opts);
+    } else {
+      await execFileAsync(interpreter, ['-m', 'venv', venv], opts);
+      await execFileAsync(this.python, ['-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', ...spec], opts);
+    }
+  }
+
+  command() {
+    // -I: isolated (no user site, no PYTHON* variables, no cwd on sys.path).
+    return { cmd: this.python, args: ['-I', '-u', path.join(CONFORMANCE_DIR, 'workers', 'py', 'worker.py')] };
+  }
+}
+
+async function hasCommand(cmd: string): Promise<boolean> {
+  try {
+    await execFileAsync(cmd, ['--version']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function launcherFor(kind: string): WorkerLauncher {
   switch (kind) {
     case 'go':
       return new GoWorker();
     case 'ts':
       return new TsWorker();
+    case 'py':
+      return new PyWorker();
     default:
-      throw new Error(`unknown worker kind ${JSON.stringify(kind)} (want "go" or "ts")`);
+      throw new Error(`unknown worker kind ${JSON.stringify(kind)} (want "go", "ts" or "py")`);
   }
 }
 

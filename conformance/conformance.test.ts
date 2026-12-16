@@ -4,11 +4,13 @@
  *   CONFORMANCE_WORKER=ts  (default) this repository's SDK
  *   CONFORMANCE_WORKER=go  sdk-go, as pinned in workers/go/go.mod
  *                          (or SDK_GO_DIR=<checkout> for a local sdk-go)
+ *   CONFORMANCE_WORKER=py  sdk-py, as pinned in workers/py/requirements.txt
+ *                          (or SDK_PY_DIR=<checkout> for a local sdk-py)
  *   CONFORMANCE_ONLY=a,b   run only the named scenarios
  *
  * The go worker must pass everything: the scenarios describe sdk-go's
  * behaviour, and a scenario Go fails is a wrong scenario. Known TypeScript
- * gaps are listed in known-gaps.json; a listed scenario that starts passing
+ * and Python gaps are listed in known-gaps.json; a listed scenario that starts passing
  * fails the run so the list cannot go stale.
  */
 import { describe, it, before } from 'node:test';

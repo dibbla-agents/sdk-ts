@@ -53,7 +53,7 @@ fails with the error message `boom`.
 ### `whoami` — "Report the verified caller"
 
 Simple function that reads the platform-asserted caller (sdk-go
-`CallerFromContext`). Input `{ query: string }`. Output:
+`CallerFromContext`, sdk-ts `context.caller`, sdk-py `ctx.caller`). Input `{ query: string }`. Output:
 
 | Field | Value |
 | --- | --- |

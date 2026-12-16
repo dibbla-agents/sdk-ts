@@ -16,10 +16,10 @@ behaviour changes deliberately, the scenario changes in the same pull request.
  scenarios/*.json ──► runner (TypeScript, fake EventService on 127.0.0.1:<port>)
                            │  spawns one worker process per scenario
                            ▼
-          workers/go (real sdk-go)   or   workers/ts (this SDK, from source)
+     workers/go (real sdk-go)  ·  workers/ts (this SDK, from source)  ·  workers/py (sdk-py)
 ```
 
-Both workers implement the same profile ([PROFILE.md](PROFILE.md)): the same
+All three workers implement the same profile ([PROFILE.md](PROFILE.md)): the same
 functions, providers and job, with the same observable behaviour. Each
 scenario plays the server side of a conversation and pins what the worker
 sends back, down to which envelope fields are empty.
@@ -31,6 +31,8 @@ npm run conformance        # this SDK
 npm run conformance:go     # sdk-go at the version in workers/go/go.mod (needs Go)
 
 SDK_GO_DIR=../sdk-go npm run conformance:go   # sdk-go from a local checkout
+npm run conformance:py     # sdk-py (dibbla-sdk) at the version in workers/py/requirements.txt (needs Python 3.10+)
+SDK_PY_DIR=../sdk-py npm run conformance:py   # sdk-py from a local checkout
 CONFORMANCE_ONLY=reconnect,store npm run conformance   # a subset
 
 npm run build && npm run conformance:packed   # this SDK as it would be published (require and import)
@@ -42,6 +44,12 @@ against a local checkout through a temporary modfile, without touching the
 committed `go.mod`. That is how sdk-go's CI can run these fixtures against its
 own HEAD.
 
+`conformance:py` creates a fresh virtual environment once per run (with `uv`
+when it is on `PATH`, else `python3 -m venv` and pip; `CONFORMANCE_PYTHON`
+picks the interpreter) and installs dibbla-sdk as pinned in
+`workers/py/requirements.txt`, or `SDK_PY_DIR`. sdk-py's CI runs the suite
+that way against its own HEAD.
+
 `conformance:packed` packs the built package, installs the tarball into a
 scratch project, and runs the TS worker against it twice: once loaded with
 `require` and once with `import`. That tests the `files` list, the `exports`
@@ -52,7 +60,8 @@ map and both builds, which running from source cannot.
 [known-gaps.json](known-gaps.json) lists, per worker, the scenarios that are
 expected to fail and why. A listed scenario is reported as a todo instead of
 a failure. If a listed scenario starts passing, the run fails until the entry
-is removed, so the list only shrinks. The `go` list must stay empty.
+is removed, so the list only shrinks. The `go` list must stay empty. `ts`
+and `py` hold the gaps of sdk-ts and sdk-py.
 
 ## Scenario format
 
@@ -138,8 +147,9 @@ Expected values may use these tokens:
 1. Write `scenarios/<name>.json` from sdk-go's behaviour, read from its source.
 2. Run `npm run conformance:go`. It must pass. When it doesn't, the scenario
    is wrong or the profile is ambiguous; fix the scenario, never the Go worker.
-3. Run `npm run conformance`. If this SDK fails, fix the SDK, or add the
-   scenario to `known-gaps.json` with the reason and the slice that will fix it.
+3. Run `npm run conformance` and `npm run conformance:py`. If an SDK fails,
+   fix it, or add the scenario to `known-gaps.json` under its key with the
+   reason and the slice that will fix it.
 
 If the scenario needs worker behaviour the profile doesn't have, extend
-[PROFILE.md](PROFILE.md) and both workers in the same change.
+[PROFILE.md](PROFILE.md) and every worker in the same change.

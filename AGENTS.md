@@ -11,6 +11,8 @@ Guidance for anyone, human or coding agent, changing this repository:
   - `Packaged SDK (Node 20)`, `Packaged SDK (Node 22)`, `Packaged SDK (Node 24)`
   - `Conformance (Go worker, reference)`
 
+  `Conformance (Python worker)` runs too (sdk-py at its pinned version).
+
   Never push to `main` directly and never force-push it. Admin bypass is for
   emergencies only.
 - **Branch names:** `<user>/dib-<n>-<slug>`, for example
@@ -55,8 +57,13 @@ catches it.
   [conformance/PROFILE.md](conformance/PROFILE.md).
 - A change to wire behaviour updates the scenarios in the same PR, verified
   with `npm run conformance:go` first, then `npm run conformance`.
-- `conformance/known-gaps.json` lists TS scenarios expected to fail, and must
-  shrink, never grow silently. The `go` list stays empty.
+- `conformance/known-gaps.json` lists TS (`ts`) and Python (`py`) scenarios
+  expected to fail, and must shrink, never grow silently. The `go` list stays
+  empty.
+- sdk-py (`dibbla-sdk` on PyPI) runs the same scenarios through
+  `conformance/workers/py`. A scenario or profile change updates that worker
+  too; check it with `SDK_PY_DIR=../sdk-py npm run conformance:py`. Bump
+  `workers/py/requirements.txt` when sdk-py releases.
 
 ## Before you push
 
