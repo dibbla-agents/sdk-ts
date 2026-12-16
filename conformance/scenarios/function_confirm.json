@@ -1,0 +1,45 @@
+{
+  "name": "function_confirm",
+  "description": "A function that declares confirm registers it in its annotations object (DIB-3294), beside the other keys it declared. Connector MCP then shows the person a decision card (Run or Cancel) before each call, and the call reaches the worker only after Run. Declaring it changes nothing about how the worker runs the call.",
+  "steps": [
+    {
+      "accept": {}
+    },
+    {
+      "include": "handshake"
+    },
+    {
+      "send": {
+        "event": "function_request",
+        "function": "send",
+        "version": "1.0.0",
+        "server": "${worker}",
+        "node": "node-1",
+        "workflow": "wf-1",
+        "run": "run-1",
+        "correlation_id": "c-send",
+        "payload": {
+          "json": {
+            "text": "value-1"
+          }
+        }
+      }
+    },
+    {
+      "expect": {
+        "event": "function_response",
+        "function": "send",
+        "version": "1.0.0",
+        "node": "node-1",
+        "workflow": "wf-1",
+        "run": "run-1",
+        "correlation_id": "c-send",
+        "payload": {
+          "json": {
+            "text": "value-1"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -191,6 +191,16 @@ server.registerFunctions([
     annotations: { destructive: true },
     handler: (input) => ({ text: input.text }),
   }),
+  // send asks the person before each call without being destructive (DIB-3294).
+  sdk.newSimpleFunction({
+    name: 'send',
+    version: '1.0.0',
+    description: 'Send a value',
+    input: TextIn,
+    output: TextOut,
+    annotations: { confirm: true, destructive: false },
+    handler: (input) => ({ text: input.text }),
+  }),
 ]);
 
 server.registerJob(

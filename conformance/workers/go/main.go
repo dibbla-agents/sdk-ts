@@ -263,7 +263,7 @@ func statusPingFunction() sdk.FunctionBuilder {
 		})
 }
 
-// annotatedFunctions are lookup, upsert and purge: identity functions that
+// annotatedFunctions are lookup, upsert, purge and send: identity functions that
 // differ only in what they declare about a call (DIB-3290).
 func annotatedFunctions() []sdk.FunctionBuilder {
 	same := func(in TextIn) (TextOut, error) { return TextOut{Text: in.Text}, nil }
@@ -274,6 +274,9 @@ func annotatedFunctions() []sdk.FunctionBuilder {
 			WithIdempotent(true).WithDestructive(false).WithOrgOnly(true).WithHandler(same),
 		sdk.NewSimpleFunction[TextIn, TextOut]("purge", "1.0.0", "Delete a value").
 			WithDestructive(true).WithHandler(same),
+		// send asks the person before each call without being destructive (DIB-3294).
+		sdk.NewSimpleFunction[TextIn, TextOut]("send", "1.0.0", "Send a value").
+			WithConfirm(true).WithDestructive(false).WithHandler(same),
 	}
 }
 

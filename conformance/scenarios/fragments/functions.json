@@ -222,6 +222,27 @@
       "annotations": {
         "destructive": true
       }
+    },
+    {
+      "name": "send",
+      "description": "Send a value",
+      "version": "1.0.0",
+      "inputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "outputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "server": "${worker}",
+      "tags": [],
+      "annotations": {
+        "confirm": true,
+        "destructive": false
+      }
     }
   ]
 }

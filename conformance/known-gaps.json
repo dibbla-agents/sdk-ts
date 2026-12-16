@@ -2,6 +2,7 @@
   "go": {},
   "ts": {},
   "py": {
-    "function_annotations": "sdk-py has no conformance worker and no annotations yet: both come with DIB-3289, which brings the Python SDK into this suite. Until then a Python worker registers without annotations and Connector MCP treats its functions as destructive and reaching outside the organization."
+    "function_annotations": "sdk-py has no conformance worker and no annotations yet: both come with DIB-3289, which brings the Python SDK into this suite. Until then a Python worker registers without annotations and Connector MCP treats its functions as destructive and reaching outside the organization.",
+    "function_confirm": "sdk-py has no conformance worker and no annotations yet: both come with DIB-3289. Until then a Python worker cannot declare confirm, and Connector MCP shows a decision card before each of its calls, as for any function that declares nothing."
   }
 }

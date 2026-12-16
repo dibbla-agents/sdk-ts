@@ -228,6 +228,13 @@ export interface FunctionAnnotations {
   idempotent?: boolean;
   /** It reaches only the organization's own data, nothing outside it (no third-party service, no internet). */
   orgOnly?: boolean;
+  /**
+   * The person must say yes before each call runs, even when the function is
+   * not destructive (DIB-3294): Connector MCP shows a decision card (Run or
+   * Cancel) first. A destructive function, and one that declares nothing,
+   * gets the card without it.
+   */
+  confirm?: boolean;
 }
 
 /** The declared annotations in wire form, or undefined when none were declared. */
@@ -238,6 +245,7 @@ function wireAnnotations(a: FunctionAnnotations | undefined): WireFunctionAnnota
   if (typeof a.destructive === 'boolean') out.destructive = a.destructive;
   if (typeof a.idempotent === 'boolean') out.idempotent = a.idempotent;
   if (typeof a.orgOnly === 'boolean') out.org_only = a.orgOnly;
+  if (typeof a.confirm === 'boolean') out.confirm = a.confirm;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
