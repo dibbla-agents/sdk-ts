@@ -1,5 +1,5 @@
 import { z, ZodTypeAny } from 'zod';
-import { EventMessage, FunctionDefinition } from './types/events';
+import { EventMessage, FunctionDefinition, WireFunctionAnnotations } from './types/events';
 import { generateHash } from './internal/utils/hash';
 import { zodToSchemaString } from './internal/utils/schema';
 import { log } from './internal/log';
@@ -210,6 +210,38 @@ export interface InvocationContext {
 }
 
 /**
+ * What a call to the function does (DIB-3290). Assistants served the function
+ * through Connector MCP use it to decide whether to ask before a call: a
+ * read-only function runs without an approval prompt, a destructive one
+ * still asks.
+ *
+ * Only what is declared is sent. What is not declared is assumed cautiously:
+ * not read-only, destructive, not idempotent, reaching outside the
+ * organization. A function that declares nothing is treated exactly as before.
+ */
+export interface FunctionAnnotations {
+  /** The function changes nothing. `destructive` and `idempotent` are then ignored. */
+  readOnly?: boolean;
+  /** It may delete or overwrite existing data. Declare `false` for a function that only adds or saves. */
+  destructive?: boolean;
+  /** Calling it again with the same inputs has no further effect. */
+  idempotent?: boolean;
+  /** It reaches only the organization's own data, nothing outside it (no third-party service, no internet). */
+  orgOnly?: boolean;
+}
+
+/** The declared annotations in wire form, or undefined when none were declared. */
+function wireAnnotations(a: FunctionAnnotations | undefined): WireFunctionAnnotations | undefined {
+  if (!a) return undefined;
+  const out: WireFunctionAnnotations = {};
+  if (typeof a.readOnly === 'boolean') out.read_only = a.readOnly;
+  if (typeof a.destructive === 'boolean') out.destructive = a.destructive;
+  if (typeof a.idempotent === 'boolean') out.idempotent = a.idempotent;
+  if (typeof a.orgOnly === 'boolean') out.org_only = a.orgOnly;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
  * WorkerFunction represents a registered function that can be invoked.
  */
 export interface WorkerFunction<TInput = unknown, TOutput = unknown> {
@@ -220,6 +252,8 @@ export interface WorkerFunction<TInput = unknown, TOutput = unknown> {
   inputSchema: ZodTypeAny;
   outputSchema: ZodTypeAny;
   cacheTTLMs: number;
+  /** What the function declared about its effect; see FunctionAnnotations. */
+  annotations: FunctionAnnotations;
   handler: FunctionHandler<TInput, TOutput> | SimpleFunctionHandler<TInput, TOutput>;
   isSimple: boolean;
   server: string;
@@ -267,6 +301,8 @@ export interface FunctionOptions<TInput, TOutput> {
   tags?: string[];
   /** Cache results for this long (ms). 0 (default) disables caching; below 0 uses the server's default TTL. */
   cacheTTLMs?: number;
+  /** What a call does; see FunctionAnnotations. */
+  annotations?: FunctionAnnotations;
 }
 
 /**
@@ -280,6 +316,8 @@ export interface SimpleFunctionOptions<TInput, TOutput> {
   output: z.ZodType<TOutput>;
   handler: SimpleFunctionHandler<TInput, TOutput>;
   tags?: string[];
+  /** What a call does; see FunctionAnnotations. */
+  annotations?: FunctionAnnotations;
 }
 
 /** An error whose message is already in sdk-go's wording. */
@@ -314,6 +352,7 @@ class WorkerFunctionImpl<TInput, TOutput> implements WorkerFunction<TInput, TOut
   inputSchema: ZodTypeAny;
   outputSchema: ZodTypeAny;
   cacheTTLMs: number;
+  annotations: FunctionAnnotations;
   handler: FunctionHandler<TInput, TOutput> | SimpleFunctionHandler<TInput, TOutput>;
   isSimple: boolean;
   server: string = '';
@@ -331,7 +370,8 @@ class WorkerFunctionImpl<TInput, TOutput> implements WorkerFunction<TInput, TOut
     handler: FunctionHandler<TInput, TOutput> | SimpleFunctionHandler<TInput, TOutput>,
     tags: string[],
     cacheTTLMs: number,
-    isSimple: boolean
+    isSimple: boolean,
+    annotations: FunctionAnnotations = {}
   ) {
     this.name = name;
     this.version = version;
@@ -342,6 +382,7 @@ class WorkerFunctionImpl<TInput, TOutput> implements WorkerFunction<TInput, TOut
     this.tags = tags;
     this.cacheTTLMs = cacheTTLMs;
     this.isSimple = isSimple;
+    this.annotations = { ...annotations };
 
     // Generate flattened type schemas matching the Go SDK format
     this.inputJsonSchema = zodToSchemaString(inputSchema, 'input');
@@ -357,7 +398,7 @@ class WorkerFunctionImpl<TInput, TOutput> implements WorkerFunction<TInput, TOut
   }
 
   getDefinition(): FunctionDefinition {
-    return {
+    const definition: FunctionDefinition = {
       name: this.name,
       description: this.description,
       version: this.version,
@@ -366,6 +407,10 @@ class WorkerFunctionImpl<TInput, TOutput> implements WorkerFunction<TInput, TOut
       server: this.server,
       tags: this.tags,
     };
+    // Left off entirely when nothing was declared, as sdk-go does.
+    const annotations = wireAnnotations(this.annotations);
+    if (annotations) definition.annotations = annotations;
+    return definition;
   }
 
   async execute(payload: Buffer | null, eventMessage: EventMessage, globalState: GlobalState): Promise<Buffer> {
@@ -460,7 +505,8 @@ export function newFunction<TInput, TOutput>(
     options.handler,
     options.tags ?? [],
     options.cacheTTLMs ?? 0,
-    false
+    false,
+    options.annotations
   );
 }
 
@@ -481,7 +527,8 @@ export function newSimpleFunction<TInput, TOutput>(
     options.handler,
     options.tags ?? [],
     0, // Simple functions don't support caching by default
-    true
+    true,
+    options.annotations
   );
 }
 

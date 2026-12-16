@@ -209,6 +209,54 @@ const fn = sdk.newFunction({
 });
 ```
 
+### What a Function Does (annotations)
+
+A function can declare what a call does. When the function is served through
+Connector MCP, assistants such as Claude Code and Codex use this to decide
+whether to ask before running it: a read-only function runs without an
+approval prompt, a destructive one still asks.
+
+```ts
+// Reads only, and only the organization's own data.
+const lookup = newSimpleFunction({
+  name: 'lookup', version: '1.0.0', description: 'Look up a customer',
+  input: LookupIn, output: LookupOut,
+  annotations: { readOnly: true, orgOnly: true },
+  handler: lookupCustomer,
+});
+
+// Writes, but the same inputs twice give the same result, and nothing is lost.
+const upsert = newSimpleFunction({
+  name: 'upsert', version: '1.0.0', description: 'Save a customer',
+  input: UpsertIn, output: UpsertOut,
+  annotations: { idempotent: true, destructive: false, orgOnly: true },
+  handler: saveCustomer,
+});
+
+// Deletes.
+const purge = newSimpleFunction({
+  name: 'purge', version: '1.0.0', description: 'Delete a customer',
+  input: PurgeIn, output: PurgeOut,
+  annotations: { destructive: true },
+  handler: deleteCustomer,
+});
+```
+
+| Field | Declares | When not declared |
+|---|---|---|
+| `readOnly` | The function changes nothing. `destructive` and `idempotent` are then ignored. | Not read-only |
+| `destructive` | Whether it may delete or overwrite existing data. Declare `false` for a function that only adds or saves. | Destructive |
+| `idempotent` | Whether calling it again with the same inputs has no further effect. | Not idempotent |
+| `orgOnly` | Whether it reaches only your organization's own data, and nothing outside it (no third-party service, no internet). | Reaches outside |
+
+Only what you declare is sent. A function that declares nothing, including
+every function built with an SDK version before `annotations`, is treated as
+destructive, not idempotent and reaching outside the organization, so the
+assistant asks before every call. sdk-go has the same declarations
+(`WithReadOnly`, `WithDestructive`, `WithIdempotent`, `WithOrgOnly`). A
+declaration is a promise about your code: declare a function read-only only if
+it really changes nothing.
+
 ### Knowing Who Is Calling
 
 A function exposed as a directly callable tool runs on behalf of a person.

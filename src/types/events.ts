@@ -103,6 +103,20 @@ export interface FunctionDefinition {
   outputs_type: string; // JSON Schema as string
   server: string;
   tags: string[];
+  /**
+   * What the function declared about its effect (DIB-3290), only the keys it
+   * declared. Absent when it declared nothing, so such a function registers
+   * exactly as before.
+   */
+  annotations?: WireFunctionAnnotations;
+}
+
+/** Function annotations as they go on the wire: snake_case, declared keys only. */
+export interface WireFunctionAnnotations {
+  read_only?: boolean;
+  destructive?: boolean;
+  idempotent?: boolean;
+  org_only?: boolean;
 }
 
 /**

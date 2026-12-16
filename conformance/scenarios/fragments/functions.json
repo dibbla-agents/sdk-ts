@@ -159,6 +159,69 @@
       },
       "server": "${worker}",
       "tags": []
+    },
+    {
+      "name": "lookup",
+      "description": "Read a value",
+      "version": "1.0.0",
+      "inputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "outputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "server": "${worker}",
+      "tags": [],
+      "annotations": {
+        "read_only": true,
+        "org_only": true
+      }
+    },
+    {
+      "name": "upsert",
+      "description": "Save a value",
+      "version": "1.0.0",
+      "inputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "outputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "server": "${worker}",
+      "tags": [],
+      "annotations": {
+        "idempotent": true,
+        "destructive": false,
+        "org_only": true
+      }
+    },
+    {
+      "name": "purge",
+      "description": "Delete a value",
+      "version": "1.0.0",
+      "inputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "outputs_type": {
+        "$json": {
+          "text": "string"
+        }
+      },
+      "server": "${worker}",
+      "tags": [],
+      "annotations": {
+        "destructive": true
+      }
     }
   ]
 }

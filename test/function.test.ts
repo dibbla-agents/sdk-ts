@@ -155,3 +155,33 @@ describe('function execution: types JSON lacks', () => {
     await assert.rejects(fn.execute(payload, event(), state), /failed to unmarshal cached result/);
   });
 });
+
+describe('function annotations (DIB-3290)', () => {
+  const base = { version: '1.0.0', description: 'd', input: Text, output: Text };
+
+  it('registers without annotations when nothing is declared', () => {
+    const fn = newSimpleFunction({ ...base, name: 'plain', handler: (i) => i });
+    assert.equal('annotations' in fn.getDefinition(), false);
+    const empty = newSimpleFunction({ ...base, name: 'empty', annotations: {}, handler: (i) => i });
+    assert.equal('annotations' in empty.getDefinition(), false);
+  });
+
+  it('sends only the declared keys, snake_case, false included', () => {
+    const fn = newFunction({
+      ...base,
+      name: 'upsert',
+      annotations: { idempotent: true, destructive: false, orgOnly: true },
+      handler: (i) => i,
+    });
+    assert.deepEqual(fn.getDefinition().annotations, { destructive: false, idempotent: true, org_only: true });
+    const read = newSimpleFunction({ ...base, name: 'lookup', annotations: { readOnly: true }, handler: (i) => i });
+    assert.deepEqual(read.getDefinition().annotations, { read_only: true });
+  });
+
+  it('is not changed by later edits to the options object', () => {
+    const annotations = { readOnly: true };
+    const fn = newSimpleFunction({ ...base, name: 'lookup', annotations, handler: (i) => i });
+    annotations.readOnly = false;
+    assert.deepEqual(fn.getDefinition().annotations, { read_only: true });
+  });
+});

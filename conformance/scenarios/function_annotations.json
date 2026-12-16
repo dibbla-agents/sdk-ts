@@ -1,0 +1,33 @@
+{
+  "name": "function_annotations",
+  "description": "A function that declares what a call does registers an annotations object carrying only the keys it declared (read_only, destructive, idempotent, org_only), and a function that declares nothing registers without one. Connector MCP turns these into the tool's MCP annotations, so a read runs without an approval prompt (DIB-3290). Declaring them changes nothing about how the function runs.",
+  "steps": [
+    { "accept": {} },
+    { "include": "handshake" },
+    {
+      "send": {
+        "event": "function_request",
+        "function": "lookup",
+        "version": "1.0.0",
+        "server": "${worker}",
+        "node": "node-1",
+        "workflow": "wf-1",
+        "run": "run-1",
+        "correlation_id": "c-lookup",
+        "payload": { "json": { "text": "key-1" } }
+      }
+    },
+    {
+      "expect": {
+        "event": "function_response",
+        "function": "lookup",
+        "version": "1.0.0",
+        "node": "node-1",
+        "workflow": "wf-1",
+        "run": "run-1",
+        "correlation_id": "c-lookup",
+        "payload": { "json": { "text": "key-1" } }
+      }
+    }
+  ]
+}
