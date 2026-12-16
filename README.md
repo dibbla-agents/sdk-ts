@@ -214,8 +214,10 @@ const fn = sdk.newFunction({
 
 A function can declare what a call does. When the function is served through
 Connector MCP, assistants such as Claude Code and Codex use this to decide
-whether to ask before running it: a read-only function runs without an
-approval prompt, a destructive one still asks.
+whether to ask before running it. A read-only function is marked as one, and
+a client that uses the marking can run it without asking; whether a client
+asks at all is its own setting (Claude Code, for example, runs marked reads
+without asking in plan mode, and asks for every tool in its default mode).
 
 ```ts
 // Reads only, and only the organization's own data.
@@ -252,8 +254,8 @@ const purge = newSimpleFunction({
 
 Only what you declare is sent. A function that declares nothing, including
 every function built with an SDK version before `annotations`, is treated as
-destructive, not idempotent and reaching outside the organization, so the
-assistant asks before every call. sdk-go has the same declarations
+destructive, not idempotent and reaching outside the organization, which is
+how every tool was marked before. sdk-go has the same declarations
 (`WithReadOnly`, `WithDestructive`, `WithIdempotent`, `WithOrgOnly`). A
 declaration is a promise about your code: declare a function read-only only if
 it really changes nothing.

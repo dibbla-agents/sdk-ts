@@ -211,9 +211,9 @@ export interface InvocationContext {
 
 /**
  * What a call to the function does (DIB-3290). Assistants served the function
- * through Connector MCP use it to decide whether to ask before a call: a
- * read-only function runs without an approval prompt, a destructive one
- * still asks.
+ * through Connector MCP see it on each tool, and a client that uses the
+ * marking can run a read-only function without asking. Whether a client
+ * asks at all is its own setting.
  *
  * Only what is declared is sent. What is not declared is assumed cautiously:
  * not read-only, destructive, not idempotent, reaching outside the
