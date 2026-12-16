@@ -19,8 +19,9 @@ behaviour:
 | `SERVER_ORG_ID` | set by scenarios that pin an organization |
 | `DIBBLA_IDENTITY_TOKEN_FILE` | set by workload-identity scenarios |
 | `CONFORMANCE_PING_INTERVAL_SEC` | ping interval; `0` (the default here) disables pings |
+| `SERVER_DESCRIPTION` | set by the `server_description` scenario only |
 
-The worker reads the first five the way it would in production, which is part
+The worker reads the first five, and `SERVER_DESCRIPTION`, the way it would in production, which is part
 of what is under test. It runs from an empty temporary directory so no `.env`
 file is picked up. It must exit when stdin closes or on SIGTERM.
 
@@ -141,6 +142,23 @@ Connector MCP maps them onto each tool's MCP annotations:
 `readOnlyHint` = `read_only`; `destructiveHint` = `false` when read only, else
 `destructive`; `idempotentHint` = `true` when read only, else `idempotent`;
 `openWorldHint` = not `org_only`.
+
+## Server description
+
+A worker may say what its whole server is for (DIB-3292): sdk-go
+`WithServerDescription`, sdk-ts `serverDescription`, or `SERVER_DESCRIPTION`
+in the environment (the option wins). On the wire it is
+`meta.server_description` on every `response_list_functions` — at startup, in
+the startup broadcast and when asked — and nothing else changes.
+
+- A worker without one sends **no meta** on its function list, which is what
+  it always sent (the handshake pins it).
+- The engine keeps at most 1000 characters of it as the Connector's own
+  description, and forgets it when a later registration has none. Connector
+  MCP quotes it, as the customer's text, in the instructions of the
+  Connector's MCP address.
+- The profile's worker gets it only from the environment, so every scenario
+  but `server_description` runs without one.
 
 ## Capability providers
 

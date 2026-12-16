@@ -17,6 +17,8 @@ export { EventSender, EventState, createEventState, startupEventState, startupBr
  */
 export interface HandlerContext {
   serverName: string;
+  /** Sent with the function list (DIB-3292); empty means none. */
+  serverDescription?: string;
   communicator: EventSender;
   dispatcher: Dispatcher;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,13 +91,24 @@ async function sendFunctionResponse(ctx: HandlerContext, state: EventState, payl
 }
 
 /** Announces every registered function (response_list_functions). */
-export async function handleListFunctions(ctx: Pick<HandlerContext, 'communicator' | 'functions' | 'serverName'>, state: EventState): Promise<void> {
+/**
+ * The response_list_functions meta key carrying the server's own description
+ * (DIB-3292). An engine that predates it ignores it.
+ */
+export const META_KEY_SERVER_DESCRIPTION = 'server_description';
+
+export async function handleListFunctions(
+  ctx: Pick<HandlerContext, 'communicator' | 'functions' | 'serverName' | 'serverDescription'>,
+  state: EventState,
+): Promise<void> {
   const definitions: FunctionDefinition[] = Array.from(ctx.functions.values(), (fn) => fn.getDefinition());
   await send(
     ctx,
     reply(state, Events.ResponseListFunctions, {
       server: ctx.serverName,
       text: 'List of functions',
+      // Without a description no meta at all, exactly as before.
+      meta: ctx.serverDescription ? { [META_KEY_SERVER_DESCRIPTION]: ctx.serverDescription } : null,
       payload: Buffer.from(JSON.stringify(definitions)),
     }),
     'list functions response',
