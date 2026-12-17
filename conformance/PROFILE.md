@@ -114,6 +114,7 @@ about a call (DIB-3290):
 | `lookup` | "Read a value" | read only, org only |
 | `upsert` | "Save a value" | idempotent, not destructive, org only |
 | `purge` | "Delete a value" | destructive |
+| `send` | "Send a value" | confirm, not destructive (DIB-3294) |
 
 All other functions declare nothing.
 
@@ -129,6 +130,7 @@ the keys the function declared, each a boolean:
 | `destructive` | It may delete or overwrite existing data. Ignored when `read_only` is `true`. | `true`, unless `read_only` |
 | `idempotent` | Calling it again with the same inputs has no further effect. | `false`, unless `read_only` |
 | `org_only` | It reaches only the organization's own data, nothing outside it (no third-party service, no internet). | `false` |
+| `confirm` | The person must say yes before each call runs, even when the function is not destructive (DIB-3294). | `false` |
 
 - A key the function did not declare is left out. `"destructive": false` and
   a missing `destructive` mean different things.
@@ -142,6 +144,13 @@ Connector MCP maps them onto each tool's MCP annotations:
 `readOnlyHint` = `read_only`; `destructiveHint` = `false` when read only, else
 `destructive`; `idempotentHint` = `true` when read only, else `idempotent`;
 `openWorldHint` = not `org_only`.
+
+Connector MCP shows a decision card before a call — Run or Cancel, and the
+function runs only after Run — when the function declares `confirm: true`, or
+when it is not read only and `destructive` is not declared `false`. So a
+function that declares nothing, or a worker built with an SDK that predates
+annotations, gets a card; a read never does. `confirm` changes nothing about
+how the worker runs the call: the card is shown before the call reaches it.
 
 ## Server description
 

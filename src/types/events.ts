@@ -117,6 +117,7 @@ export interface WireFunctionAnnotations {
   destructive?: boolean;
   idempotent?: boolean;
   org_only?: boolean;
+  confirm?: boolean;
 }
 
 /**

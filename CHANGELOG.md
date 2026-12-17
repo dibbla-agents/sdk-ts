@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- **Confirm** (DIB-3294). `annotations: { confirm: true }` says the person
+  must say yes before each call, even when the function is not destructive.
+  Connector MCP then shows a decision card (Run or Cancel) before the call.
+  It is sent as the `confirm` key of the annotations object. The conformance
+  profile gains `send` and the scenario `function_confirm`, and the Go
+  reference worker moves to sdk-go v0.0.31, which has `WithConfirm`.
+
 ## 0.3.0
 
 ### Added
