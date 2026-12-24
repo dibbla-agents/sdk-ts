@@ -1,6 +1,6 @@
 {
   "name": "@dibbla/sdk-ts",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Dibbla Agents SDK for TypeScript: workers that serve functions, jobs and capability providers to the Dibbla workflow engine",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -55,7 +55,7 @@
     "@grpc/proto-loader": "^0.7.0",
     "dotenv": "^16.3.0",
     "protobufjs": "^7.6.6",
-    "zod": "^3.22.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

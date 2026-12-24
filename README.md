@@ -24,8 +24,9 @@ npm install @dibbla/sdk-ts
 ```
 
 The package ships CommonJS and ES modules with type declarations. Define
-schemas with the `z` it re-exports: the SDK reads Zod 3 schemas to publish
-your functions' types, and `npm install zod` would give you Zod 4.
+schemas with the `z` it re-exports, or with your own Zod 4 (`zod` 4.6.6 or
+later): the SDK reads the schemas to publish your functions' types. Zod 3
+schemas are refused when the function is created.
 
 ### Example Usage
 
@@ -350,6 +351,10 @@ serves one organization, reject calls whose `orgId` is not yours.
   arrive as JSON numbers, RFC 3339 strings, arrays and objects, and are sent
   back the same way. Integers beyond 2^53 lose precision in JSON parsing, as
   in any JavaScript; send such ids as strings.
+- A list, map or record stops being checked after 1000 validation errors, so
+  that a large invalid payload cannot exhaust the worker's memory. Give lists
+  a `.max()` where you know one: an oversized list is then refused before any
+  element is checked.
 - Full TypeScript type inference
 
 ### Built-in Caching

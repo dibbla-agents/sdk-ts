@@ -12,7 +12,7 @@ describe('flattened type schema', () => {
       flag: z.boolean(),
       tags: z.array(z.string()),
       items: z.array(z.object({ name: z.string(), qty: z.number().int() })),
-      attrs: z.record(z.string()),
+      attrs: z.record(z.string(), z.string()),
       nested: z.object({ inner: z.string() }),
     });
     assert.deepEqual(zodToFlattenedSchema(schema), {
@@ -73,7 +73,7 @@ describe('flattened type schema', () => {
   });
 
   it('uses the input side of a pipeline for inputs and the output side for outputs', () => {
-    const pipe = z.object({ n: z.string().pipe(z.coerce.number().int()) });
+    const pipe = z.object({ n: z.string().pipe(z.coerce.number<string>().int()) });
     assert.equal(zodToFlattenedSchema(pipe, 'input').n, 'string');
     assert.equal(zodToFlattenedSchema(pipe, 'output').n, 'int');
   });
@@ -94,7 +94,7 @@ describe('flattened type schema', () => {
         lit: z.literal(3),
         pair: z.tuple([z.string(), z.number()]),
         byId: z.map(z.string(), z.number().int()),
-        meta: z.record(z.unknown()),
+        meta: z.record(z.string(), z.unknown()),
         set: z.set(z.string()),
       }),
     );
@@ -110,6 +110,41 @@ describe('flattened type schema', () => {
       'byId[map]': 'map[string]int',
       'meta[map]': 'map[string]interface {}',
       set: '[]string',
+    });
+  });
+
+  it('describes transforms and preprocessing by their schema, on both sides', () => {
+    const schema = z.object({
+      t: z.string().transform((s) => s.length),
+      p: z.preprocess((v) => v, z.boolean()),
+      chain: z.string().transform((s) => s.length).pipe(z.number().int()),
+    });
+    assert.deepEqual(zodToFlattenedSchema(schema, 'input'), { t: 'string', p: 'bool', chain: 'string' });
+    assert.deepEqual(zodToFlattenedSchema(schema, 'output'), { t: 'string', p: 'bool', chain: 'int' });
+  });
+
+  it('describes the types Zod 4 adds', () => {
+    const schema = z.object({
+      int: z.int(),
+      float: z.float64(),
+      mail: z.email(),
+      id: z.uuid(),
+      tpl: z.templateLiteral(['v', z.number()]),
+      lits: z.literal(['a', 'b']),
+      mixed: z.literal(['a', 1]),
+      pre: z.string().prefault('x'),
+      some: z.partialRecord(z.enum(['a', 'b']), z.number()),
+    });
+    assert.deepEqual(zodToFlattenedSchema(schema), {
+      int: 'int',
+      float: 'float64',
+      mail: 'string',
+      id: 'string',
+      tpl: 'string',
+      lits: 'string',
+      mixed: 'interface {}',
+      pre: 'string',
+      'some[map]': 'map[string]float64',
     });
   });
 

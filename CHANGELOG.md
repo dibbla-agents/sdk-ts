@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.0
+
+### Breaking
+
+- **Zod 4** (DIB-2842). The SDK now depends on Zod 4 and the `z` it re-exports
+  is Zod 4. Function schemas written with Zod 3 are refused with an error
+  naming the function. Most schemas work unchanged; the common edits are:
+  - `z.record(value)` is now `z.record(z.string(), value)`
+  - `z.string().pipe(z.coerce.number())` needs `z.coerce.number<string>()`
+  - error options `required_error` and `invalid_type_error` are now `error`
+  - the texts of validation errors differ
+
+  See [Zod's migration guide](https://zod.dev/v4/changelog). Schemas may now
+  also come from your own `zod` 4 install.
+
+### Security
+
+- **Large invalid payloads no longer exhaust memory** (CVE-2023-54404,
+  GHSA-mrhx-c7xc-m3w5). One 4 MB call with a list of invalid elements could
+  kill the worker, even when the list had a `.max()`. A `.max()` is now
+  checked before the elements, and any list, set, map or record stops being
+  checked after 1000 validation errors. Versions 0.4.0 and earlier are
+  affected and have no fix on Zod 3.
+
 ## 0.4.0
 
 ### Added
