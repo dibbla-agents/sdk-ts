@@ -1,7 +1,8 @@
 import { z, ZodTypeAny } from 'zod';
 import { EventMessage, FunctionDefinition, WireFunctionAnnotations } from './types/events';
 import { generateHash } from './internal/utils/hash';
-import { zodToSchemaString } from './internal/utils/schema';
+import { limitIssues } from './internal/utils/issue-limit';
+import { assertZod4, def, pipeSide, zodToSchemaString } from './internal/utils/schema';
 import { log } from './internal/log';
 import { Caller, callerFromEvent } from './caller';
 
@@ -15,40 +16,35 @@ function coerceToSchema(data: unknown, schema: ZodTypeAny): unknown {
     return data;
   }
 
-  const typeName = schema._def.typeName;
+  const d = def(schema);
+  const type = d.type;
 
   // Unwrap wrapper types
-  if (
-    typeName === 'ZodOptional' ||
-    typeName === 'ZodNullable' ||
-    typeName === 'ZodDefault' ||
-    typeName === 'ZodReadonly'
-  ) {
-    const innerType = (schema._def as { innerType: ZodTypeAny }).innerType;
-    return coerceToSchema(data, innerType);
+  if (type === 'optional' || type === 'nullable' || type === 'default' || type === 'prefault' || type === 'nonoptional' || type === 'readonly') {
+    return coerceToSchema(data, d.innerType);
   }
 
-  if (typeName === 'ZodEffects') {
-    const innerSchema = (schema._def as { schema: ZodTypeAny }).schema;
-    return coerceToSchema(data, innerSchema);
+  // Transforms and pipes read their input side
+  if (type === 'pipe') {
+    return coerceToSchema(data, pipeSide(schema, 'input'));
   }
 
   // Coerce string to number. A blank string is not a number (Number('') is 0).
-  if (typeName === 'ZodNumber' && typeof data === 'string') {
+  if (type === 'number' && typeof data === 'string') {
     if (data.trim() === '') return data;
     const num = Number(data);
     return isNaN(num) ? data : num;
   }
 
   // Coerce string to boolean
-  if (typeName === 'ZodBoolean' && typeof data === 'string') {
+  if (type === 'boolean' && typeof data === 'string') {
     if (data === 'true') return true;
     if (data === 'false') return false;
     return data;
   }
 
   // Coerce to bigint: published as Go int64, so callers send JSON numbers.
-  if (typeName === 'ZodBigInt' && (typeof data === 'string' || (typeof data === 'number' && Number.isInteger(data)))) {
+  if (type === 'bigint' && (typeof data === 'string' || (typeof data === 'number' && Number.isInteger(data)))) {
     try {
       return BigInt(data);
     } catch {
@@ -57,27 +53,27 @@ function coerceToSchema(data: unknown, schema: ZodTypeAny): unknown {
   }
 
   // Coerce to Date: published as time.Time, which travels as an RFC 3339 string.
-  if (typeName === 'ZodDate' && typeof data === 'string') {
+  if (type === 'date' && typeof data === 'string') {
     const date = new Date(data);
     return isNaN(date.getTime()) ? data : date;
   }
 
   // Sets and maps are published as Go slices and maps: JSON arrays and objects.
-  if (typeName === 'ZodSet' && Array.isArray(data)) {
-    const valueType = (schema._def as { valueType: ZodTypeAny }).valueType;
+  if (type === 'set' && Array.isArray(data)) {
+    const valueType = d.valueType as ZodTypeAny;
     return new Set(data.map((item) => coerceToSchema(item, valueType)));
   }
-  if (typeName === 'ZodMap' && typeof data === 'object' && !Array.isArray(data)) {
-    const valueType = (schema._def as { valueType: ZodTypeAny }).valueType;
+  if (type === 'map' && typeof data === 'object' && !Array.isArray(data)) {
+    const valueType = d.valueType as ZodTypeAny;
     return new Map(Object.entries(data as Record<string, unknown>).map(([k, v]) => [k, coerceToSchema(v, valueType)]));
   }
 
   // Recurse into objects
-  if (typeName === 'ZodObject' && typeof data === 'object' && data !== null && !Array.isArray(data)) {
-    const shape = (schema._def as { shape: () => Record<string, ZodTypeAny> }).shape();
+  if (type === 'object' && typeof data === 'object' && data !== null && !Array.isArray(data)) {
+    const shape = d.shape as Record<string, ZodTypeAny>;
     const result: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-      if (shape[key]) {
+      if (Object.prototype.hasOwnProperty.call(shape, key)) {
         result[key] = coerceToSchema(value, shape[key]);
       } else {
         result[key] = value;
@@ -87,14 +83,15 @@ function coerceToSchema(data: unknown, schema: ZodTypeAny): unknown {
   }
 
   // Recurse into arrays
-  if (typeName === 'ZodArray' && Array.isArray(data)) {
-    const itemSchema = (schema._def as { type: ZodTypeAny }).type;
+  if (type === 'array' && Array.isArray(data)) {
+    const itemSchema = d.element;
     return data.map(item => coerceToSchema(item, itemSchema));
   }
 
-  // Handle unions - try each option
-  if (typeName === 'ZodUnion') {
-    const options = (schema._def as { options: ZodTypeAny[] }).options;
+  // Handle unions - try each option. A discriminated union is left as sent:
+  // the first option need not be the one its discriminator picks.
+  if (type === 'union' && !d.discriminator) {
+    const options = d.options as ZodTypeAny[];
     for (const option of options) {
       const coerced = coerceToSchema(data, option);
       // If coercion changed something, use it
@@ -346,7 +343,7 @@ function encodeOutput(_key: string, value: unknown): unknown {
 }
 
 function describeZodError(err: z.ZodError): string {
-  return err.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
+  return err.issues.map((i) => (i.path.length ? `${i.path.map(String).join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
 /**
@@ -381,6 +378,10 @@ class WorkerFunctionImpl<TInput, TOutput> implements WorkerFunction<TInput, TOut
     isSimple: boolean,
     annotations: FunctionAnnotations = {}
   ) {
+    assertZod4(inputSchema, `the input of function "${name}"`);
+    assertZod4(outputSchema, `the output of function "${name}"`);
+    limitIssues(inputSchema);
+    limitIssues(outputSchema);
     this.name = name;
     this.version = version;
     this.description = description;
@@ -451,7 +452,7 @@ class WorkerFunctionImpl<TInput, TOutput> implements WorkerFunction<TInput, TOut
     try {
       const parsed = this.inputSchema.safeParse(coerceToSchema(JSON.parse(raw.toString('utf8')), this.inputSchema));
       if (!parsed.success) throw new Error(describeZodError(parsed.error));
-      input = parsed.data;
+      input = parsed.data as TInput;
     } catch (err) {
       throw new ExecutionError(`failed to unmarshal input: ${(err as Error).message}`);
     }

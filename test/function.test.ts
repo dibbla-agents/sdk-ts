@@ -156,6 +156,78 @@ describe('function execution: types JSON lacks', () => {
   });
 });
 
+describe('function execution: the issue limit (DIB-2842)', () => {
+  const run = async (input: z.ZodType, payload: unknown) => {
+    let seen: unknown;
+    const fn = newSimpleFunction({ name: 'l', version: '1', description: '', input: z.object({ v: input }), output: z.object({}), handler: (i) => { seen = i.v; return {}; } });
+    await fn.execute(Buffer.isBuffer(payload) ? payload : json({ v: payload }), event(), state);
+    return seen;
+  };
+  const many = <T>(n: number, value: T): T[] => Array<T>(n).fill(value);
+  const stopped = /v: more than 1000 validation errors, stopped checking/;
+
+  it('stops at a full 4 MB message of invalid elements, naming the first ones', async () => {
+    const payload = Buffer.from(`{"v":[${many(2_000_000, '1').join(',')}]}`);
+    await assert.rejects(run(z.array(z.string()), payload), (err: Error) => {
+      assert.match(err.message, /^failed to unmarshal input: v\.0: /);
+      assert.match(err.message, stopped);
+      assert.ok(err.message.length < 2000, `message is ${err.message.length} long`);
+      return true;
+    });
+  });
+
+  it('stops for failed checks and in every kind of container', async () => {
+    const entries = Object.fromEntries(many(5000, 0).map((_, i) => [`k${i}`, 'x']));
+    await assert.rejects(run(z.array(z.string().min(5)), many(5000, '')), stopped);
+    await assert.rejects(run(z.set(z.number()), many(5000, 0).map((_, i) => `x${i}`)), stopped);
+    await assert.rejects(run(z.map(z.string(), z.number()), entries), stopped);
+    await assert.rejects(run(z.record(z.string(), z.number()), entries), stopped);
+    await assert.rejects(run(z.object({}).catchall(z.number()), entries), stopped);
+    await assert.rejects(run(z.tuple([z.string()]).rest(z.number()), many(5000, 'x')), stopped);
+    await assert.rejects(run(z.lazy(() => z.array(z.string())).optional(), many(5000, 1)), stopped);
+  });
+
+  it('counts across nested lists and inside failed unions', async () => {
+    await assert.rejects(run(z.array(z.array(z.string())), many(100, many(100, 1))), stopped);
+    await assert.rejects(run(z.array(z.union([z.array(z.string()), z.array(z.boolean())])), many(100, many(100, 1))), stopped);
+  });
+
+  it('reports every issue below the limit', async () => {
+    await assert.rejects(run(z.array(z.string()), many(500, 1)), (err: Error) => /v\.499: /.test(err.message) && !stopped.test(err.message));
+  });
+
+  it('does not refuse valid input whose union options fail along the way', async () => {
+    const numbers = many(5000, 1);
+    const name = z.string();
+    assert.deepEqual(await run(z.union([z.array(name), z.array(z.number())]), numbers), numbers);
+    assert.deepEqual(await run(z.array(z.union([name, z.number()])), numbers), numbers);
+    assert.deepEqual(await run(z.array(name).catch([]), numbers), []);
+  });
+
+  it('leaves the schema working as before for its author', async () => {
+    const schema = z.array(z.string()).min(1).max(5000);
+    newSimpleFunction({ name: 'l', version: '1', description: '', input: schema, output: schema, handler: (i) => i });
+    newSimpleFunction({ name: 'l2', version: '1', description: '', input: schema, output: schema, handler: (i) => i });
+    assert.deepEqual(schema.parse(['a']), ['a']);
+    assert.equal(schema.safeParse([]).error?.issues[0].code, 'too_small');
+    assert.equal(schema.safeParse(many(6000, 'a')).error?.issues[0].code, 'too_big');
+    assert.equal((await schema.safeParseAsync(many(2000, 1))).error?.issues.length, 2000);
+  });
+});
+
+describe('function schemas', () => {
+  it('refuses a schema that is not Zod 4, saying so', () => {
+    const zod3 = { _def: { typeName: 'ZodObject' } } as unknown as z.ZodType;
+    assert.throws(() => newSimpleFunction({ name: 'old', version: '1', description: '', input: zod3, output: Text, handler: () => ({ text: '' }) }), /the input of function "old" is not a Zod 4 schema but a Zod 3 one/);
+  });
+
+  it('leaves a discriminated union as sent', async () => {
+    const U = z.discriminatedUnion('k', [z.object({ k: z.literal('n'), v: z.number() }), z.object({ k: z.literal('s'), v: z.string() })]);
+    const fn = newSimpleFunction({ name: 'u', version: '1', description: '', input: U, output: U, handler: (i) => i });
+    assert.equal((await fn.execute(json({ k: 's', v: '3' }), event(), state)).toString(), '{"k":"s","v":"3"}');
+  });
+});
+
 describe('function annotations (DIB-3290)', () => {
   const base = { version: '1.0.0', description: 'd', input: Text, output: Text };
 

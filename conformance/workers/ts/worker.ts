@@ -31,7 +31,7 @@ const Echo = z.object({
   flag: z.boolean(),
   tags: z.array(z.string()),
   items: z.array(EchoItem),
-  attrs: z.record(z.string()),
+  attrs: z.record(z.string(), z.string()),
   nested: z.object({ inner: z.string() }),
 });
 const TextIn = z.object({ text: z.string() });

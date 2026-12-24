@@ -76,8 +76,9 @@ npm run conformance:go               # the sdk-go reference (needs Go)
   platform reserves the `DIBBLA_` prefix and silently drops user variables
   that use it. Never log payloads; they carry end-user data.
 - **Schemas:** functions publish sdk-go's flattened type schema (sdk-go #14
-  array keys, Go type spellings). The SDK reads Zod 3 internals, so users
-  must use the `z` the SDK re-exports (DIB-1042 tracks Zod 4).
+  array keys, Go type spellings). The SDK reads Zod 4 definitions (`_zod.def`),
+  and `src/internal/utils/issue-limit.ts` hooks `_zod.run`; run the tests
+  against a new Zod minor before allowing it.
 - **Cancellation** is an `AbortSignal` wherever sdk-go takes a `context`.
 - **The proto is embedded** in `src/internal/grpc/proto.ts`, and a test keeps
   it identical to `src/proto/events.proto`. Don't load files at runtime: the
